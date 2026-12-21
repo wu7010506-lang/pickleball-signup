@@ -142,6 +142,10 @@ var CAT_LABEL = {'單次':'單次','包場':'包場','教學':'教學練習'};
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]}); }
 function md(s){ var p=s.date.split('-'); return (+p[1])+'/'+(+p[2]); }
 function roc(s){ var p=s.date.split('-'); return (p[0]-1911)+'.'+(+p[1])+'.'+(+p[2]); }
+function twNow(){ // 台灣時間 yyyy-MM-dd HH:mm，不受手機時區影響
+  var t=new Date(Date.now()+8*3600000).toISOString(); return t.slice(0,10)+' '+t.slice(11,16); }
+function ended(x){ // 場次結束時間過了才算結束（結束時間早於開始＝跨午夜，撐到當天結束）
+  var e=(x.end&&x.end>x.start)?x.end:'23:59'; return twNow()>=x.date+' '+e; }
 function venueShort(v){ var m=v.match(/(\S+?(國小|國中|高中|中心|球館|公園))/); return m?m[1]:v; }
 
 function render(){
@@ -153,12 +157,12 @@ function render(){
     document.getElementById('nm').value=keep.nm; document.getElementById('nt').value=keep.nt; document.getElementById('rk').checked=keep.rk;
     var r=document.querySelector('input[name=cat][value="'+keep.cat+'"]'); if(r) r.checked=true; },0);
   var tabs = document.getElementById('tabs'), main = document.getElementById('main');
-  var list = d.sessions.filter(function(x){ return !x.closed; }); // 已開打／截止的場次不顯示
+  var list = d.sessions.filter(function(x){ return !ended(x); }); // 打完（過了結束時間）才不顯示；開打後仍顯示但停止報名
   if(!list.length){ tabs.innerHTML=''; main.innerHTML='<div class="card empty">目前沒有開放的場次。</div>'; return; }
-  var s = list.find(function(x){return x.id===state.sel}) || list[0];
+  var s = list.find(function(x){return x.id===state.sel}) || list.find(function(x){return !x.closed}) || list[0];
   state.sel = s.id;
   tabs.innerHTML = list.map(function(x){
-    return '<button class="tab" role="tab" aria-selected="'+(x.id===s.id)+'" data-id="'+esc(x.id)+'"><b>'+md(x)+'（'+esc(x.wd)+'）</b><small>'+esc(venueShort(x.venue))+' '+esc(x.start)+' · '+(x.closed?'已截止':x.head+'/'+x.cap)+'</small></button>';
+    return '<button class="tab" role="tab" aria-selected="'+(x.id===s.id)+'" data-id="'+esc(x.id)+'"><b>'+md(x)+'（'+esc(x.wd)+'）</b><small>'+esc(venueShort(x.venue))+' '+esc(x.start)+' · '+(x.closed?'進行中':x.head+'/'+x.cap)+'</small></button>';
   }).join('');
   var pct = Math.min(100, Math.round(s.head/s.cap*100)), full = s.head>=s.cap;
   var h = '<div class="card info">'
@@ -184,7 +188,7 @@ function render(){
   });
   h += '</div>';
   if(s.closed){
-    h += '<div class="card empty">這個場次已截止報名。</div>';
+    h += '<div class="card empty">這個場次已開打，報名已截止。</div>';
   } else {
     h += '<form class="card" id="form" autocomplete="off">'
       + '<h2>我要報名</h2>'
